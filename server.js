@@ -75,7 +75,8 @@ app.post('/convert', upload.single('file'), async (req, res) => {
         res.status(500).send("Conversion failed");
     }
 });
-
+const cors = require('cors');
+app.use(cors());
 // Start server
 const PORT = 3000;
 app.listen(PORT, () => {
