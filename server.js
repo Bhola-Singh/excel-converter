@@ -7,6 +7,10 @@ const fs = require('fs');
 const path = require('path');
 
 const app = express();
+
+// ✅ ADD THIS LINE
+app.use(cors());
+
 app.get('/', (req, res) => {
     res.send("✅ Server is running. Use POST /convert to upload Excel.");
 });
