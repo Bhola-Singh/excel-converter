@@ -1,21 +1,24 @@
-
-
 const express = require('express');
 const multer = require('multer');
 const ExcelJS = require('exceljs');
 const fs = require('fs');
-const path = require('path');
+const cors = require('cors');
 
 const app = express();
 
-// ✅ ADD THIS LINE
-app.use(cors());
+// ✅ FIXED CORS (IMPORTANT)
+app.use(cors({
+    origin: "https://reposecuresvr.com", // your frontend domain
+    methods: ["GET", "POST"],
+    allowedHeaders: ["Content-Type"]
+}));
 
+// Test route
 app.get('/', (req, res) => {
     res.send("✅ Server is running. Use POST /convert to upload Excel.");
 });
 
-// Upload folder
+// Upload config
 const upload = multer({ dest: 'uploads/' });
 
 // Convert API
@@ -43,14 +46,13 @@ app.post('/convert', upload.single('file'), async (req, res) => {
                     .slice(1)
                     .map(cell => {
                         if (!cell) return '';
-                        const value = cell.toString().replace(/"/g, '""');
+                        const value = String(cell).replace(/"/g, '""');
                         return `"${value}"`;
                     })
                     .join(',');
 
                 output.write(rowData + '\n');
 
-                // Progress log (optional)
                 if (rowCount % 50000 === 0) {
                     console.log(`Processed ${rowCount} rows`);
                 }
@@ -59,12 +61,10 @@ app.post('/convert', upload.single('file'), async (req, res) => {
 
         output.end();
 
-        // Wait until file is fully written
         output.on('finish', () => {
             console.log("Conversion done");
 
-            res.download(outputFile, 'converted.csv', (err) => {
-                // Cleanup after download
+            res.download(outputFile, 'converted.csv', () => {
                 fs.unlinkSync(inputFile);
                 fs.unlinkSync(outputFile);
             });
@@ -79,10 +79,10 @@ app.post('/convert', upload.single('file'), async (req, res) => {
         res.status(500).send("Conversion failed");
     }
 });
-const cors = require('cors');
-app.use(cors());
-// Start server
-const PORT = 3000;
+
+// ✅ IMPORTANT for Render (dynamic port)
+const PORT = process.env.PORT || 3000;
+
 app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
+    console.log(`🚀 Server running on port ${PORT}`);
 });
