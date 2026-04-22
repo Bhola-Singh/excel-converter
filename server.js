@@ -6,16 +6,20 @@ const cors = require('cors');
 
 const app = express();
 
-// ✅ FIXED CORS (IMPORTANT)
+// ✅ FULL CORS FIX (IMPORTANT)
 app.use(cors({
-    origin: "https://reposecuresvr.com", // your frontend domain
-    methods: ["GET", "POST"],
-    allowedHeaders: ["Content-Type"]
+    origin: ["https://reposecuresvr.com"],
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: ["Content-Type"],
+    credentials: true
 }));
+
+// ✅ Handle preflight requests
+app.options('*', cors());
 
 // Test route
 app.get('/', (req, res) => {
-    res.send("✅ Server is running. Use POST /convert to upload Excel.");
+    res.send("Server is running");
 });
 
 // Upload config
@@ -32,7 +36,13 @@ app.post('/convert', upload.single('file'), async (req, res) => {
     const outputFile = inputFile + '.csv';
 
     try {
-        const workbook = new ExcelJS.stream.xlsx.WorkbookReader(inputFile);
+        const workbook = new ExcelJS.stream.xlsx.WorkbookReader(inputFile, {
+            worksheets: 'emit',
+            sharedStrings: 'cache',
+            hyperlinks: 'ignore',
+            styles: 'ignore'
+        });
+
         const output = fs.createWriteStream(outputFile);
 
         let rowCount = 0;
@@ -51,7 +61,10 @@ app.post('/convert', upload.single('file'), async (req, res) => {
                     })
                     .join(',');
 
-                output.write(rowData + '\n');
+                // ✅ buffered write (faster)
+                if (!output.write(rowData + '\n')) {
+                    await new Promise(resolve => output.once('drain', resolve));
+                }
 
                 if (rowCount % 50000 === 0) {
                     console.log(`Processed ${rowCount} rows`);
@@ -62,8 +75,6 @@ app.post('/convert', upload.single('file'), async (req, res) => {
         output.end();
 
         output.on('finish', () => {
-            console.log("Conversion done");
-
             res.download(outputFile, 'converted.csv', () => {
                 fs.unlinkSync(inputFile);
                 fs.unlinkSync(outputFile);
@@ -80,9 +91,9 @@ app.post('/convert', upload.single('file'), async (req, res) => {
     }
 });
 
-// ✅ IMPORTANT for Render (dynamic port)
+// ✅ Render port fix
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT}`);
+    console.log(`Server running on port ${PORT}`);
 });
